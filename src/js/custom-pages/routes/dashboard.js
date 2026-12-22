@@ -35,7 +35,8 @@ export function registerDashboardRoute() {
       };
     },
     {
-      title: `${pydio?.appTitle} Dashboard`,
+      // Cells sets appTitle after routes are registered
+      title: () => [window.pydio?.appTitle, "Dashboard"].filter(Boolean).join(" "),
       showHeader: true,
     },
   );

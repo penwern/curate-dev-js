@@ -239,7 +239,8 @@ const CurateRouter = (function () {
    * @param {string} path - Route path pattern (supports parameters like /settings/:tab)
    * @param {Function} handler - Route handler function
    * @param {Object} [options] - Route options
-   * @param {string} [options.title='Custom Page'] - Page title for header
+   * @param {string|Function} [options.title='Custom Page'] - Page title for header; a function is
+   *   called each time the page opens
    * @param {boolean} [options.showHeader=true] - Whether to show navigation header
    *
    * @example
@@ -364,11 +365,14 @@ const CurateRouter = (function () {
       }
 
       captureOriginalState();
-      const container = createPageContainer(route.options);
+      const { title: routeTitle } = route.options;
+      const title = typeof routeTitle === "function" ? routeTitle() : routeTitle;
+      const container = createPageContainer({ ...route.options, title });
       const navigationUtils = createNavigationUtils();
 
       currentPage = {
         route,
+        title,
         params,
         container,
         cleanup: null,
@@ -747,7 +751,7 @@ const CurateRouter = (function () {
       ? {
           path: window.location.pathname,
           params: currentPage.params,
-          title: currentPage.route.options.title,
+          title: currentPage.title,
         }
       : null;
   }
