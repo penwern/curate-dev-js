@@ -710,7 +710,7 @@ class DeletionsPanel extends LitElement {
       ? this.workspaces.filter((ws) => (ws.Slug ?? ws.UUID) === this.selectedWorkspace)
       : this.workspaces;
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const errorColor = style.getPropertyValue("--md-sys-color-error").trim() || "#ba1a1a";
     const perWs = {};
 
@@ -811,7 +811,7 @@ class DeletionsPanel extends LitElement {
       }
     }
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const errorColor = style.getPropertyValue("--md-sys-color-error").trim() || "#ba1a1a";
     const colors = [errorColor + "55", errorColor + "88", errorColor + "BB", errorColor];
 

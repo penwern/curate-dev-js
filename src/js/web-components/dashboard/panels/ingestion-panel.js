@@ -276,7 +276,7 @@ class IngestionPanel extends LitElement {
     const res = await getAuditChartData(UPLOAD_MSG_ID, rangeMap[this._granularity] ?? "Y", now);
     const results = (res.Results ?? []).filter((r) => r.Name);
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const primary = style.getPropertyValue("--md-sys-color-primary").trim() || "#006689";
     const primaryContainer =
       style.getPropertyValue("--md-sys-color-primary-container").trim() || "#c3e8ff";

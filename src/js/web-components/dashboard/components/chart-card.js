@@ -87,7 +87,7 @@ class ChartCard extends LitElement {
   }
 
   _defaultOptions() {
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const gridColor = "rgba(192, 199, 205, 0.3)";
     const textColor =
       style.getPropertyValue("--md-sys-color-on-surface-variant").trim() || "#41484d";

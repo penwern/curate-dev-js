@@ -230,7 +230,7 @@ class ActivityPanel extends LitElement {
     }
     const entries = Object.entries(merged);
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const primary = style.getPropertyValue("--md-sys-color-primary").trim() || "#006689";
     const primaryContainer =
       style.getPropertyValue("--md-sys-color-primary-container").trim() || "#c3e8ff";
