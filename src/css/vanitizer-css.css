@@ -271,9 +271,6 @@ div.panelContent div > div:first-of-type > div.nsgroup-header:first-of-type {
   justify-content: flex-end;
 }
 /**darker colour for text and icons**/
-.userLabel {
-  color: #000046 !important;
-}
 .userActionIcon {
   color: #000046 !important;
 }
