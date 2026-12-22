@@ -1,3 +1,13 @@
+// Id of the "Default Configuration" row seeded by the preservation API migration
+const DEFAULT_CONFIG_ID = 1;
+
+/**
+ * Check whether an id belongs to the seeded default config
+ * @param {number|string} id - Config id
+ * @returns {boolean} True if the id is the default config
+ */
+const isDefaultConfigId = (id) => Number(id) === DEFAULT_CONFIG_ID;
+
 /**
  * Preservation Config API Client
  * Handles all API interactions for preservation configurations
@@ -13,6 +23,30 @@ class PreservationConfigAPI {
    */
   async getAuthToken() {
     return await PydioApi._PydioRestClient.getOrUpdateJwt();
+  }
+
+  async getFPR() {
+    const previewRegistry = process.env.FPR_PREVIEW_REGISTRY;
+    if (previewRegistry) {
+      return { registry: previewRegistry, commandBodies: "omitted", preview: true };
+    }
+    const token = await this.getAuthToken();
+    const response = await fetch(`${this.baseUrl}/fpr`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      const error = new Error("Could not load the format policy registry.");
+      error.code = body.code;
+      error.status = response.status;
+      throw error;
+    }
+    return {
+      registry: await response.json(),
+      commandBodies: response.headers.get("X-FPR-Command-Bodies") || "unknown",
+    };
   }
 
   /**
@@ -248,4 +282,4 @@ class PreservationConfigAPI {
 }
 
 // Export the class
-export { PreservationConfigAPI };
+export { PreservationConfigAPI, DEFAULT_CONFIG_ID, isDefaultConfigId };

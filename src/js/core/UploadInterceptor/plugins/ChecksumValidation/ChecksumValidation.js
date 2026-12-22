@@ -40,7 +40,7 @@ function waitForPremisAndApplyTag(node, filePath, integrityTag, retryCount = 0) 
   const retryDelay = 3000; // Delay in ms before retrying
 
   // Check if both required metadata exist on the node
-  const hasPremis = node.MetaStore && node.MetaStore.Premis;
+  const hasPremis = node.MetaStore && node.MetaStore["usermeta-premis-data"];
   const hasVirusScan = node.MetaStore && node.MetaStore["usermeta-virus-scan-first"];
 
   if (hasPremis && hasVirusScan) {
@@ -50,7 +50,7 @@ function waitForPremisAndApplyTag(node, filePath, integrityTag, retryCount = 0) 
   } else if (retryCount < maxRetries) {
     // Required metadata not yet available, retry after delay
     const missing = [];
-    if (!hasPremis) missing.push("Premis");
+    if (!hasPremis) missing.push("premis");
     if (!hasVirusScan) missing.push("virus-scan");
     console.log(
       `Waiting for metadata (${missing.join(", ")}) on ${filePath}. Retrying (${
@@ -141,7 +141,8 @@ async function generateChecksum(uploadItem) {
 
   try {
     // Calculate checksum: use multipart calculation for large files, single MD5 for smaller ones.
-    if (uploadItem._file.size > multipartDecisionThreshold) {
+    // >= matches Cells' UploadItem.uploadPresigned, which sends size == threshold as multipart.
+    if (uploadItem._file.size >= multipartDecisionThreshold) {
       // Multipart checksum logic:
       const partSize = multipartPartSize;
       const parts = Math.ceil(uploadItem._file.size / partSize);
@@ -244,7 +245,10 @@ function constructFilePath(uploadItem) {
   filename += fileComponent;
   filename = filename.replace(/\/+/g, "/");
 
-  return filename;
+  // Cells stores names as NFC and the uploader normalises the key to NFC, but
+  // webkitRelativePath and the label keep the OS spelling (NFD from macOS), so
+  // normalise here or the stats lookup misses the stored node.
+  return filename.normalize("NFC");
 }
 
 // Export the plugin

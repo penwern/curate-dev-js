@@ -15,6 +15,7 @@ import "./components/as-empty-state.js";
 import "./components/as-pagination.js";
 import "../utils/penwern-spinner.js";
 import { Curate } from "../../core/CurateFunctions/CurateFunctions.js";
+import { setSubmissionDeclaration } from "../../core/SubmissionMetadata.js";
 
 // Import utilities
 import {
@@ -41,10 +42,28 @@ import {
   fetchRepositories,
   fetchRepositoryResources,
   createCurateFolders,
+  fetchRecordIdentity,
 } from "./api-client.js";
 
 // Import icons
-import { databaseIcon, layersIcon, pinIcon } from "../utils/icons.js";
+import { alertCircleIcon, databaseIcon, layersIcon, pinIcon } from "../utils/icons.js";
+
+function formatGeneratedFolderName(name) {
+  const normalized = name
+    .replace(/[/\\]/g, "-")
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim();
+  const encoder = new TextEncoder();
+  let result = "";
+  let bytes = 0;
+  for (const character of normalized) {
+    const size = encoder.encode(character).length;
+    if (bytes + size > 255) break;
+    result += character;
+    bytes += size;
+  }
+  return result.trim();
+}
 
 /**
  * Main ArchivesSpace Browser component.
@@ -99,12 +118,14 @@ class ArchivespaceBrowser extends LitElement {
     perFileMode: { state: true },
     containerType: { state: true },
     folderName: { state: true },
+    includeTitleInFolderName: { state: true },
     createFoldersLoading: { state: true },
     createFoldersFeedback: { state: true },
 
     // Data
     repositories: { state: true },
     collections: { state: true },
+    incompleteIndexRepositories: { state: true },
     archiveData: { state: true },
     resourceId: { type: String },
     repositoryId: { type: String },
@@ -114,6 +135,8 @@ class ArchivespaceBrowser extends LitElement {
   static styles = css`
     :host {
       display: block;
+      width: 1100px;
+      max-width: calc(100vw - 48px);
       --panel-padding: 16px;
       --header-height: 64px;
       --tabs-height: 48px;
@@ -125,6 +148,8 @@ class ArchivespaceBrowser extends LitElement {
     }
 
     :host([fill]) {
+      width: 100%;
+      max-width: 100%;
       height: 100%;
       min-height: 0;
     }
@@ -156,6 +181,35 @@ class ArchivespaceBrowser extends LitElement {
 
     .content.single-panel {
       grid-template-columns: 1fr;
+    }
+
+    .index-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(146, 90, 0, 0.3);
+      background: rgba(146, 90, 0, 0.1);
+      color: #4d3000;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .index-notice svg {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+
+    .index-notice p {
+      margin: 0;
+    }
+
+    .index-notice p + p {
+      margin-top: 4px;
     }
 
     .main-panel {
@@ -295,12 +349,16 @@ class ArchivespaceBrowser extends LitElement {
     this.perFileMode = "components";
     this.containerType = "digital_object";
     this.folderName = "";
+    this.includeTitleInFolderName = false;
     this.createFoldersLoading = false;
     this.createFoldersFeedback = null;
 
     // Data
     this.repositories = [];
     this.collections = [];
+    // Repository id -> { found, expected } when the ArchivesSpace search index and the
+    // repository disagree on how many collections exist.
+    this.incompleteIndexRepositories = {};
     this.archiveData = [];
 
     // API configuration
@@ -584,17 +642,19 @@ class ArchivespaceBrowser extends LitElement {
               `,
             )}
           </div>
-          ${totalPages > 1
-            ? html`
-                <as-pagination
-                  .currentPage=${this.currentPage}
-                  .totalPages=${totalPages}
-                  .totalItems=${filtered.length}
-                  .itemsPerPage=${this.itemsPerPage}
-                  @page-change=${this._handlePageChange}
-                ></as-pagination>
-              `
-            : nothing}
+          ${
+            totalPages > 1
+              ? html`
+                  <as-pagination
+                    .currentPage=${this.currentPage}
+                    .totalPages=${totalPages}
+                    .totalItems=${filtered.length}
+                    .itemsPerPage=${this.itemsPerPage}
+                    @page-change=${this._handlePageChange}
+                  ></as-pagination>
+                `
+              : nothing
+          }
         </div>
       </div>
     `;
@@ -617,6 +677,7 @@ class ArchivespaceBrowser extends LitElement {
       return html`
         <div class="content single-panel">
           <div class="main-panel">
+            ${this._renderIncompleteIndexNotice()}
             <as-empty-state
               title="No collections found"
               message="Try adjusting your search."
@@ -631,6 +692,7 @@ class ArchivespaceBrowser extends LitElement {
     return html`
       <div class="content single-panel">
         <div class="main-panel">
+          ${this._renderIncompleteIndexNotice()}
           <div class="collection-grid">
             ${map(
               paginatedItems,
@@ -648,17 +710,19 @@ class ArchivespaceBrowser extends LitElement {
               `,
             )}
           </div>
-          ${totalPages > 1
-            ? html`
-                <as-pagination
-                  .currentPage=${this.currentPage}
-                  .totalPages=${totalPages}
-                  .totalItems=${filtered.length}
-                  .itemsPerPage=${this.itemsPerPage}
-                  @page-change=${this._handlePageChange}
-                ></as-pagination>
-              `
-            : nothing}
+          ${
+            totalPages > 1
+              ? html`
+                  <as-pagination
+                    .currentPage=${this.currentPage}
+                    .totalPages=${totalPages}
+                    .totalItems=${filtered.length}
+                    .itemsPerPage=${this.itemsPerPage}
+                    @page-change=${this._handlePageChange}
+                  ></as-pagination>
+                `
+              : nothing
+          }
         </div>
       </div>
     `;
@@ -666,6 +730,35 @@ class ArchivespaceBrowser extends LitElement {
 
   _renderAllCollections() {
     return this._renderCollectionsView();
+  }
+
+  _renderIncompleteIndexNotice() {
+    const affected = (this.repositories || []).filter(
+      (repo) =>
+        this.incompleteIndexRepositories[repo.id] &&
+        (!this.selectedRepository || this.selectedRepository.id === repo.id),
+    );
+    if (!affected.length) return nothing;
+
+    return html`
+      <div class="index-notice" role="status">
+        ${alertCircleIcon}
+        <div>
+          <p>
+            <strong>This list may be incomplete.</strong> The ArchivesSpace search index does not
+            match the repository, so some collections may be missing or out of date.
+          </p>
+          ${map(affected, (repo) => {
+            const { found, expected } = this.incompleteIndexRepositories[repo.id];
+            return html`<p>
+              ${repo.name}: ${found.toLocaleString()} in the index, ${expected.toLocaleString()} in
+              the repository.
+            </p>`;
+          })}
+          <p>An ArchivesSpace administrator may need to rebuild the search index.</p>
+        </div>
+      </div>
+    `;
   }
 
   _renderGlobalSearchView() {
@@ -687,9 +780,11 @@ class ArchivespaceBrowser extends LitElement {
           <div class="main-panel">
             <as-empty-state
               title="Search records"
-              message=${this.resourceId
-                ? "Enter a term to search across this collection's records."
-                : "Select a collection first, then enter a term to search its records."}
+              message=${
+                this.resourceId
+                  ? "Enter a term to search across this collection's records."
+                  : "Select a collection first, then enter a term to search its records."
+              }
             ></as-empty-state>
           </div>
         </div>
@@ -799,6 +894,7 @@ class ArchivespaceBrowser extends LitElement {
             .perFileMode=${this.perFileMode}
             .containerType=${this.containerType}
             .folderName=${this.folderName}
+            .includeTitleInFolderName=${this.includeTitleInFolderName}
             .createFoldersDisabled=${this._isFolderCreationDisabled()}
             .createFoldersDisabledReason=${this._getFolderCreationDisabledReason()}
             .createFoldersLoading=${this.createFoldersLoading}
@@ -808,6 +904,7 @@ class ArchivespaceBrowser extends LitElement {
             @per-file-mode-change=${this._handlePerFileModeChange}
             @container-type-change=${this._handleContainerTypeChange}
             @folder-name-change=${this._handleFolderNameChange}
+            @include-title-change=${this._handleIncludeTitleChange}
             @keep-active-selection=${this._handleKeepActiveSelection}
             @clear-selection=${this._handleClearSelection}
             @navigate-selection=${this._handleNavigateSelection}
@@ -825,8 +922,22 @@ class ArchivespaceBrowser extends LitElement {
             .breadcrumbs=${result.ancestors || []}
             .selectedRecordIds=${this.selectedRecordIds}
             .isSearchResult=${true}
+            .detailLevelMode=${this.detailLevelMode}
+            .perFileMode=${this.perFileMode}
+            .containerType=${this.containerType}
+            .folderName=${this.folderName}
+            .includeTitleInFolderName=${this.includeTitleInFolderName}
+            .createFoldersDisabled=${this._isFolderCreationDisabled()}
+            .createFoldersDisabledReason=${this._getFolderCreationDisabledReason()}
             .createFoldersLoading=${this.createFoldersLoading}
             .createFoldersFeedback=${this.createFoldersFeedback}
+            @detail-level-change=${this._handleDetailLevelChange}
+            @per-file-mode-change=${this._handlePerFileModeChange}
+            @container-type-change=${this._handleContainerTypeChange}
+            @folder-name-change=${this._handleFolderNameChange}
+            @include-title-change=${this._handleIncludeTitleChange}
+            @keep-active-selection=${this._handleKeepActiveSelection}
+            @action-click=${this._handleActionClick}
             @clear-selection=${this._handleClearSelection}
             @navigate-selection=${this._handleNavigateSelection}
           ></as-detail-panel>
@@ -842,6 +953,7 @@ class ArchivespaceBrowser extends LitElement {
           .perFileMode=${this.perFileMode}
           .containerType=${this.containerType}
           .folderName=${this.folderName}
+          .includeTitleInFolderName=${this.includeTitleInFolderName}
           .createFoldersDisabled=${this._isFolderCreationDisabled()}
           .createFoldersDisabledReason=${this._getFolderCreationDisabledReason()}
           .createFoldersLoading=${this.createFoldersLoading}
@@ -851,6 +963,7 @@ class ArchivespaceBrowser extends LitElement {
           @per-file-mode-change=${this._handlePerFileModeChange}
           @container-type-change=${this._handleContainerTypeChange}
           @folder-name-change=${this._handleFolderNameChange}
+          @include-title-change=${this._handleIncludeTitleChange}
           @keep-active-selection=${this._handleKeepActiveSelection}
           @clear-selection=${this._handleClearSelection}
           @navigate-selection=${this._handleNavigateSelection}
@@ -1258,6 +1371,10 @@ class ArchivespaceBrowser extends LitElement {
     this.folderName = e.detail?.value ?? "";
   }
 
+  _handleIncludeTitleChange(e) {
+    this.includeTitleInFolderName = Boolean(e.detail?.value);
+  }
+
   _handleKeepActiveSelection() {
     const selected = Array.isArray(this.selectedRecordIds) ? this.selectedRecordIds : [];
     if (selected.length <= 1) return;
@@ -1366,8 +1483,9 @@ class ArchivespaceBrowser extends LitElement {
           ? this.searchResults.find((res) => res?.uri === id)
           : null;
         const uri = node?.uri || id;
-        const fallbackName = node?.title || searchHit?.title || "(Untitled)";
-        const name = useCustomName ? customFolderName : fallbackName;
+        const name = useCustomName
+          ? customFolderName
+          : node?.title || searchHit?.title || "(Untitled)";
         if (!uri) return null;
         const folder = {
           name,
@@ -1375,6 +1493,7 @@ class ArchivespaceBrowser extends LitElement {
           detail_level: detailLevel,
           container_type: containerType,
         };
+        if (useCustomName) folder.description_title = customFolderName;
         if (perFileMode) {
           folder.per_file_mode = perFileMode;
         }
@@ -1389,9 +1508,34 @@ class ArchivespaceBrowser extends LitElement {
 
     this.createFoldersLoading = true;
     this._setCreateFoldersFeedback(null, null);
+    const includeTitle = this.includeTitleInFolderName;
 
     (async () => {
       try {
+        // Resolve every target before creating anything; lookup failures must not silently
+        // produce title-named folders that may collide with an existing linked folder.
+        if (!useCustomName) {
+          let nextIndex = 0;
+          let lookupError = null;
+          const resolveNext = async () => {
+            while (nextIndex < folders.length && !lookupError) {
+              const folder = folders[nextIndex++];
+              try {
+                const identity = await fetchRecordIdentity(this.apiHost, folder.uri);
+                const title = identity.title || folder.name;
+                const cuid = identity.cuid?.trim();
+                folder.description_title = title;
+                folder.name = formatGeneratedFolderName(
+                  cuid ? (includeTitle ? `${cuid} - ${title}` : cuid) : title,
+                );
+              } catch (error) {
+                lookupError = error;
+              }
+            }
+          };
+          await Promise.all(Array.from({ length: Math.min(5, folders.length) }, resolveNext));
+          if (lookupError) throw lookupError;
+        }
         const res = await createCurateFolders(
           this.apiHost,
           this.curateBasePath,
@@ -1400,6 +1544,17 @@ class ArchivespaceBrowser extends LitElement {
         );
         const created = res?.folders || [];
         const count = Array.isArray(created) ? created.length : 0;
+        if (window.curateSubmissionPanel === true) {
+          try {
+            await Promise.all(
+              created.map((folder) => setSubmissionDeclaration({ _uuid: folder.uuid }, true)),
+            );
+          } catch (err) {
+            throw new Error(
+              `Created ${count} folder${count === 1 ? "" : "s"} in Curate, but failed to set submission boundaries: ${err.message}`,
+            );
+          }
+        }
         this._setCreateFoldersFeedback(
           "success",
           `Created ${count} folder${count === 1 ? "" : "s"} in Curate.`,
@@ -1824,6 +1979,9 @@ class ArchivespaceBrowser extends LitElement {
 
     while (true) {
       const response = await fetchRepositoryResources(this.apiHost, repositoryId, page, pageSize);
+      if (page === 1) {
+        this._recordIndexCompleteness(repositoryId, response);
+      }
       const results = response?.results || [];
       if (!Array.isArray(results) || results.length === 0) break;
 
@@ -1839,6 +1997,20 @@ class ArchivespaceBrowser extends LitElement {
     }
 
     return allResults;
+  }
+
+  _recordIndexCompleteness(repositoryId, response) {
+    // Only the first page of an unfiltered listing carries the completeness check.
+    const { [repositoryId]: _previous, ...others } = this.incompleteIndexRepositories;
+    this.incompleteIndexRepositories = response?.index_incomplete
+      ? {
+          ...others,
+          [repositoryId]: {
+            found: response.total_hits ?? 0,
+            expected: response.expected_total_hits ?? 0,
+          },
+        }
+      : others;
   }
 
   _upsertCollections(incoming) {

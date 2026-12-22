@@ -9,7 +9,7 @@ const WARNING_EXPLANATIONS = {
   "match on text only; extension mismatch":
     "Format was identified from text content only (lower confidence) and the file extension doesn't match either.",
   "match on text only":
-    "Format identified from text content only — byte-level signatures were not matched. Confidence is lower than a signature-based match.",
+    "Format identified from text content only. Byte-level signatures were not matched, so confidence is lower than a signature-based match.",
   "filename mismatch": "The filename doesn't match the expected naming pattern for this format.",
 };
 
@@ -50,6 +50,13 @@ const RISK_STATUS = {
   icon: "mdi-shield-alert",
 };
 
+const SCAN_LIMIT_STATUS = {
+  label: "Too Large",
+  sub: "File exceeds scan size limit",
+  color: "#78909C",
+  icon: "mdi-shield-off-outline",
+};
+
 const STATUS_CFG = {
   ReleaseTag: {
     label: "Cleared",
@@ -71,12 +78,8 @@ const STATUS_CFG = {
   },
   Risk: RISK_STATUS,
   FailTag: RISK_STATUS,
-  "Scan Limit Exceeded": {
-    label: "Too Large",
-    sub: "File exceeds scan size limit",
-    color: "#78909C",
-    icon: "mdi-shield-off-outline",
-  },
+  SizeLimitTag: SCAN_LIMIT_STATUS,
+  "Scan Limit Exceeded": SCAN_LIMIT_STATUS,
 };
 
 function getStatus(scanTag, openWs, scan1, scan2) {
@@ -232,7 +235,7 @@ function IngestionInfoCard(props) {
   let sf = null;
   let sfMatch = null;
   try {
-    const sfRaw = meta.get("Siegfried");
+    const sfRaw = meta.get("usermeta-siegfried") ?? meta.get("Siegfried");
     if (sfRaw) {
       sf = typeof sfRaw === "string" ? JSON.parse(sfRaw) : sfRaw;
       sfMatch = sf?.files?.[0]?.matches?.[0] ?? null;
@@ -246,7 +249,7 @@ function IngestionInfoCard(props) {
   const mime = sfMatch?.mime || meta.get("mime") || null;
   const basisLabel = humaniseBasis(sfMatch?.basis ?? null);
   const warningExplanation = getWarningExplanation(sfMatch?.warning ?? null);
-  const premis = meta.get("Premis") || [];
+  const premis = meta.get("usermeta-premis-data") ?? meta.get("Premis") ?? [];
   const accession = premis.find((event) => event.event_type === "Accession");
   const accessioned = accession?.event_date_time
     ? new Date(accession.event_date_time).toLocaleDateString(undefined, {
