@@ -204,7 +204,7 @@ class StoragePanel extends LitElement {
     this._chartsLoading = true;
     this._wsDetails = [];
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const primary = style.getPropertyValue("--md-sys-color-primary").trim() || "#006689";
     const vibrantHues = [
       primary,
@@ -373,7 +373,7 @@ class StoragePanel extends LitElement {
       return;
     }
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const primary = style.getPropertyValue("--md-sys-color-primary").trim() || "#006689";
     const vibrantHues = [
       primary,

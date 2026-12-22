@@ -91,7 +91,7 @@ class FileOverviewPanel extends LitElement {
       this._wsStats = wsStats;
 
       if (wsStats.length > 0) {
-        const style = getComputedStyle(document.documentElement);
+        const style = getComputedStyle(document.body);
         const primaryColor = style.getPropertyValue("--md-sys-color-primary").trim() || "#006689";
 
         let totalSize = 0;
