@@ -52,7 +52,8 @@ class ApiCache {
   setInflight(endpoint, body, promise) {
     const k = this._key(endpoint, body);
     this._inflight.set(k, promise);
-    promise.finally(() => this._inflight.delete(k));
+    // The caller handles the rejection; without this catch it is also reported as uncaught
+    promise.catch(() => {}).finally(() => this._inflight.delete(k));
   }
 
   invalidate(pattern) {
