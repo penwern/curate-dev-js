@@ -57,7 +57,38 @@ const SCAN_LIMIT_STATUS = {
   icon: "mdi-shield-off-outline",
 };
 
+const QUARANTINED_STATUS = {
+  label: "Quarantined",
+  sub: "In active quarantine period",
+  color: "#FB8C00",
+  icon: "mdi-shield-lock-outline",
+};
+
 const STATUS_CFG = {
+  PassTag: {
+    label: "Passed",
+    sub: "Virus scan passed",
+    color: "#43A047",
+    icon: "mdi-shield-check",
+  },
+  ScanningTag: {
+    label: "Scanning",
+    sub: "Virus scan in progress",
+    color: "#78909C",
+    icon: "mdi-shield-outline",
+  },
+  FailedTag: {
+    label: "Scan Failed",
+    sub: "The virus scan could not be completed",
+    color: "#FB8C00",
+    icon: "mdi-shield-alert-outline",
+  },
+  UnquarantinedTag: {
+    label: "Unquarantined",
+    sub: "",
+    color: "#FB8C00",
+    icon: "mdi-shield-alert-outline",
+  },
   ReleaseTag: {
     label: "Cleared",
     sub: "Released from quarantine",
@@ -70,12 +101,8 @@ const STATUS_CFG = {
     color: "#43A047",
     icon: "mdi-shield-check",
   },
-  Quarantined: {
-    label: "Quarantined",
-    sub: "In active quarantine period",
-    color: "#FB8C00",
-    icon: "mdi-shield-lock-outline",
-  },
+  QuarantineTag: QUARANTINED_STATUS,
+  Quarantined: QUARANTINED_STATUS,
   Risk: RISK_STATUS,
   FailTag: RISK_STATUS,
   SizeLimitTag: SCAN_LIMIT_STATUS,
