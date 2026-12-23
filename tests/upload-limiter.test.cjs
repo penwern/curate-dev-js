@@ -21,6 +21,7 @@ function setup(limit = 1000) {
   };
   vm.runInNewContext(source, {
     maxUploadFiles: limit,
+    refuseDropHere: () => false,
     eventDelegator: {
       addEventListener(_selector, event, handler) {
         handlers.set(event, handler);

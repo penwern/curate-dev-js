@@ -1,35 +1,64 @@
-const permissionHandlers = {
-  upload: {
-    enforceWorkspaceUpload: {
-      event: "drop",
-      target: document,
-      description: "enforce workspace upload permissions for standard users",
-      handler: (e) => {
-        pydio.user.getIdmUser().then((idmUser) => {
-          if (
-            !["quarantine", "personal-files", "common files"].includes(
-              Curate.workspaces.getOpenWorkspace(),
-            ) &&
-            !idmUser.Roles.find((r) => (r.Label = "Admin")) &&
-            e.dataTransfer?.files.length > 0
-          ) {
-            e.stopImmediatePropagation();
-            const content = `<div>
-                            <p>Please upload your content to the Quarantine workspace instead. This will ensure your content is correctly scanned for malware before being released into the system.</p>
-                            <p>You can also upload your content to the Personal and Common Files workspaces, which is scanned for malware once but will not be quarantined and cannot be released into the system.</p>
-                        </div>`;
-            Curate.ui.modals
-              .curatePopup({
-                title: "You do not have permission to upload to this workspace",
-                type: "warning",
-                content: content,
-              })
-              .fire();
-          }
-        });
-      },
+import { currentUserCanViewDashboard } from "../web-components/dashboard/client.js";
+
+const UPLOAD_WORKSPACES = ["quarantine", "personal-files", "common-files"];
+
+// Cells makes a new user object, without roles, on every workspace change. The last answer is kept
+// so that a drop right after a change is judged on it.
+let superUserId = null;
+
+function readRoles() {
+  const user = pydio.user;
+  if (!user) return;
+  user.getIdmUser().then(
+    () => {
+      if (pydio.user === user) {
+        superUserId = currentUserCanViewDashboard() ? user.id : null;
+      }
     },
-  },
+    (error) => console.warn("Could not read the user's roles", error),
+  );
+}
+
+window.addEventListener("load", function watchRoles() {
+  if (!window.pydio) {
+    setTimeout(watchRoles, 50);
+    return;
+  }
+  readRoles();
+  pydio.observe("registry_loaded", readRoles);
+});
+
+/**
+ * Standard users upload to Quarantine, Personal Files and Common Files only. Shows them where to
+ * go when the open workspace is another one. Upload links (MINISITE) have their own permissions.
+ * @returns {boolean} true when the drop must not go ahead
+ */
+export function refuseDropHere() {
+  const user = pydio.user;
+  if (
+    !user ||
+    pydio.Parameters.has("MINISITE") ||
+    UPLOAD_WORKSPACES.includes(user.getActiveRepositoryObject()?.getSlug()) ||
+    currentUserCanViewDashboard() ||
+    user.id === superUserId
+  ) {
+    return false;
+  }
+  if (!user.idmUser) readRoles();
+  Curate.ui.modals
+    .curatePopup({
+      title: "You do not have permission to upload to this workspace",
+      type: "warning",
+      content: `<div>
+                  <p>Please upload your content to the Quarantine workspace instead. This will ensure your content is correctly scanned for malware before being released into the system.</p>
+                  <p>You can also upload your content to the Personal and Common Files workspaces, which is scanned for malware once but will not be quarantined and cannot be released into the system.</p>
+                </div>`,
+    })
+    .fire();
+  return true;
+}
+
+const permissionHandlers = {
   sharedSite: {
     enforceNoCustomActions: {
       event: "readystatechange",

@@ -254,9 +254,8 @@ function createMenuItem(label, iconClass, fontSize = "16px", padding = "5px") {
     fontSize +
     ";display: block; user-select: none; transition: all 450ms cubic-bezier(0.23, 1, 0.32, 1) 0ms; height: 24px; width: 24px; top: 4px; margin: 0px; right: 24px; fill: rgb(117, 117, 117); padding: " +
     padding +
-    ';"></span><div role="menuLabel" style="overflow-x:clip;text-overflow:ellipsis;">' +
-    label +
-    "</div></div></div></span>";
+    ';"></span><div role="menuLabel" style="overflow-x:clip;text-overflow:ellipsis;"></div></div></div></span>';
+  clone.querySelector('[role="menuLabel"]').textContent = label;
   return clone;
 }
 function addPreservationWorkflows(menu) {

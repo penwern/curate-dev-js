@@ -194,7 +194,9 @@ class OAIHarvestStatus extends HTMLElement {
 
   updateStatusCard(processInfo) {
     const container = this.shadowRoot.querySelector(".status-container");
-    let statusItem = container.querySelector(`[data-id="${processInfo.id}"]`);
+    let statusItem = Array.from(container.children).find(
+      (item) => item.dataset.id === processInfo.id,
+    );
 
     if (!statusItem) {
       statusItem = document.createElement("div");
@@ -207,11 +209,11 @@ class OAIHarvestStatus extends HTMLElement {
 
     statusItem.innerHTML = `
         <div class="status-header">
-          <span class="status-title" title="${title}">${title}</span>
+          <span class="status-title"></span>
           <span class="status-indicator ${status} ${status === "loading" ? "pulsing" : ""}"></span>
         </div>
-        <div class="status-details" title="${details}">${details}</div>
-        <div class="node-title" title="Node: ${nodeTitle}">Node: ${nodeTitle}</div>
+        <div class="status-details"></div>
+        <div class="node-title"></div>
         ${
           status === "loading"
             ? `
@@ -222,6 +224,15 @@ class OAIHarvestStatus extends HTMLElement {
             : ""
         }
       `;
+    for (const [part, text] of [
+      [".status-title", title],
+      [".status-details", details],
+      [".node-title", `Node: ${nodeTitle}`],
+    ]) {
+      const element = statusItem.querySelector(part);
+      element.textContent = text;
+      element.title = text;
+    }
   }
 
   generateUniqueId(node) {
