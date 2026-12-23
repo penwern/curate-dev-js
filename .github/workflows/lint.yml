@@ -2,6 +2,12 @@ name: lint
 on:
   push: { branches: [main] }
   pull_request: { branches: [main] }
+permissions:
+  contents: read
+# A new push to a PR cancels its older run; runs on main never cancel each other
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   lint:
     uses: penwern/penwern-ci/.github/workflows/reusable-lint.yml@v1

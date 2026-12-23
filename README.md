@@ -21,7 +21,7 @@ This library provides a modular set of JavaScript extensions that enhance the Cu
 
 ### Prerequisites
 
-- Node.js (version 14 or higher)
+- Node.js 22.18 or higher (CI uses 22)
 - npm or yarn package manager
 - Curate/Pydio Cells instance
 
@@ -284,6 +284,8 @@ npm run docker:up
 
 ## Testing & CI
 
-CI runs **lint only** (ESLint + Prettier via penwern-ci, gate mode) and the production webpack build (deployed to `gh-pages` / `dist/@latest/`).
+CI runs ESLint and Prettier (penwern-ci, gate mode), a security scan, `npm test` and the production webpack build.
+A push to `main` publishes the build to `gh-pages/latest/`; a `v*` tag publishes it to `gh-pages/<tag>/`.
 
-There is **no automated test suite yet**. The web components are browser-coupled (they extend the Cells `window.Curate` runtime), so adding tests requires a `vitest` + `jsdom` harness — not yet set up. (When added, the repo can be onboarded to penwern-ci's `reusable-test.yml` with `language: js-vanilla`.)
+`npm test` runs the Node test runner over `src/**/*.test.js` and `tests/`. There is no browser test harness, so
+the web components are only covered where a test can stub the Cells runtime.

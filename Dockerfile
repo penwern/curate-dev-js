@@ -10,9 +10,8 @@ COPY package*.json ./
 # Install all dependencies (including devDependencies needed for build)
 RUN npm ci
 
-# Copy source code
-COPY src/ ./src/
-COPY webpack.config.js ./
+# Copy the source and every file webpack.config.js loads (.dockerignore trims the context)
+COPY . .
 
 # Build the JavaScript bundle
 RUN npm run build

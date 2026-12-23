@@ -1,11 +1,16 @@
 ---
 name: security
-# Advisory security tier (penwern-ci): gitleaks + dependency vuln scan + trivy config.
-# Mode resolved centrally from penwern-ci/registry.tsv (security-mode=advisory):
-# findings are reported but do NOT block. Flip to gate in the registry once clear.
+# Security tier (penwern-ci): gitleaks + dependency vuln scan + trivy config.
+# Mode resolved centrally from penwern-ci/registry.tsv (security-mode=gate): findings block.
 on:
   push: { branches: [main] }
   pull_request: { branches: [main] }
+permissions:
+  contents: read
+# A new push to a PR cancels its older run; runs on main never cancel each other
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   security:
     uses: penwern/penwern-ci/.github/workflows/reusable-security.yml@v1
