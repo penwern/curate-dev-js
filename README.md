@@ -21,7 +21,7 @@ This library provides a modular set of JavaScript extensions that enhance the Cu
 
 ### Prerequisites
 
-- Node.js (version 14 or higher)
+- Node.js 22.18 or higher (CI uses 22)
 - npm or yarn package manager
 - Curate/Pydio Cells instance
 
