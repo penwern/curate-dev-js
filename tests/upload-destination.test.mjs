@@ -168,7 +168,8 @@ test("moving files between folders by dragging is left to Cells", async () => {
 
 test("an upload link opened by a visitor takes files whatever its folder is called", async () => {
   pydio.Parameters.set("MINISITE", "abc123");
-  await open({ id: "visitor", slug: "deposit-here" });
+  await open({ id: "visitor", slug: "deposit-here" }, { answered: false });
+  assert.equal(waiting.length, 0, "no roles are asked for");
   drop();
   await settle();
   assert.equal(uploads.length, 1);

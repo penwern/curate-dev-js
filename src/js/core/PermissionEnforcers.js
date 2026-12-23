@@ -8,7 +8,7 @@ let superUserId = null;
 
 function readRoles() {
   const user = pydio.user;
-  if (!user) return;
+  if (!user || pydio.Parameters.has("MINISITE")) return;
   user.getIdmUser().then(
     () => {
       if (pydio.user === user) {
