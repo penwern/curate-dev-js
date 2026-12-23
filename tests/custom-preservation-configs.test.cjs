@@ -47,11 +47,14 @@ function setup({ status = 202, user = {}, curateOnWindow = false } = {}) {
 const withHook = { querySelector: () => ({}) };
 const noHook = { querySelector: () => null };
 
-test("hook present: hook URL and body unchanged", async () => {
+test("hook present: hook URL and body unchanged, sent once with bearer", async () => {
   const { ctx, fetches } = setup();
   ctx.syncPreserveHook(withHook);
   await ctx.submitPreservationRequest(1);
+  assert.equal(fetches.length, 1);
   assert.equal(fetches[0].url, "https://curate.test/a/scheduler/hooks/preserve");
+  assert.equal(fetches[0].opts.method, "POST");
+  assert.equal(fetches[0].opts.headers.authorization, "Bearer tok");
   assert.deepEqual(JSON.parse(fetches[0].opts.body), {
     Paths: ["personal-files/a.pdf", "personal-files/b.pdf"],
     JobParameters: { ConfigId: "1" },
@@ -93,7 +96,9 @@ test("no hook: posts paths and configId to /curate/preserve with bearer", async 
   const { ctx, fetches, messages } = setup({ status: 202 });
   ctx.syncPreserveHook(noHook);
   await ctx.submitPreservationRequest("1");
+  assert.equal(fetches.length, 1);
   assert.equal(fetches[0].url, "https://curate.test/curate/preserve");
+  assert.equal(fetches[0].opts.method, "POST");
   assert.equal(fetches[0].opts.headers.authorization, "Bearer tok");
   assert.deepEqual(JSON.parse(fetches[0].opts.body), {
     paths: ["personal-files/a.pdf", "personal-files/b.pdf"],
