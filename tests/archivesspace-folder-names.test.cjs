@@ -266,3 +266,7 @@ for (const [body, expected] of [
     });
   });
 }
+
+test("requests go to the address the page came from", () => {
+  assert.equal(setup().browser.apiHost, "https://curate.test/api/archivesspace");
+});
