@@ -15,21 +15,13 @@ updates:
     groups:
       # Dependencies for local development
       dev-dependencies:
-        patterns:
-          - "@babel/*"
-          - "webpack*"
-          - "*-loader"
+        dependency-type: "development"
         update-types:
           - "minor"
           - "patch"
       # Dependencies for production
       production-dependencies:
-        patterns:
-          - "*"
-        exclude-patterns:
-          - "@babel/*"
-          - "webpack*"
-          - "*-loader"
+        dependency-type: "production"
         update-types:
           - "minor"
           - "patch"
