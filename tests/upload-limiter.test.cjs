@@ -205,13 +205,18 @@ function limiterApp({ limit = 2, preserveHook }) {
     console: { error() {} },
     setTimeout: (fn) => timers.push(fn),
   });
-  const input = (n) =>
+  // Returns what is left of the choice: Cells uploads it only if the event gets through.
+  const input = (n) => {
+    const calls = [];
+    const target = { type: "file", value: "chosen", files: { length: n } };
     handlers.get("change")({
-      target: { type: "file", files: { length: n } },
-      preventDefault() {},
-      stopPropagation() {},
-      stopImmediatePropagation() {},
+      target,
+      preventDefault: () => calls.push("preventDefault"),
+      stopPropagation: () => calls.push("stopPropagation"),
+      stopImmediatePropagation: () => calls.push("stopImmediatePropagation"),
     });
+    return { value: target.value, reachesCells: !calls.includes("stopImmediatePropagation") };
+  };
   const addItem = () => {
     const listeners = [];
     const item = {
@@ -234,6 +239,29 @@ function limiterApp({ limit = 2, preserveHook }) {
     });
   return { input, addItem, curationFinished, popups };
 }
+
+test("files picked up to the limit reach Cells; one more is held back and the user is told", () => {
+  const app = limiterApp({ preserveHook: false });
+  assert.deepEqual(app.input(2), { value: "chosen", reachesCells: true });
+  assert.equal(app.popups.length, 0);
+  assert.deepEqual(app.input(1), { value: "", reachesCells: false });
+  assert.match(app.popups[0].message, /2 upload\(s\) in progress and tried to add 1 more/);
+});
+
+test("a drop that fits is taken over by Cells once; the browser never opens the file", async () => {
+  const app = setup(2);
+  const { event } = dropEvent([fileEntry("a"), fileEntry("b")]);
+  const calls = [];
+  event.preventDefault = () => calls.push("preventDefault");
+  event.stopImmediatePropagation = () => calls.push("stopImmediatePropagation");
+  await app.drop(event);
+  assert.deepEqual(calls.sort(), ["preventDefault", "stopImmediatePropagation"]);
+  assert.equal(app.uploads.length, 1);
+  assert.equal(app.popups.length, 0);
+  await app.drop(dropEvent([fileEntry("c")]).event);
+  assert.equal(app.uploads.length, 1);
+  assert.match(app.popups[0].message, /Cannot upload more than 2 files/);
+});
 
 test("without the flows, a finished upload frees its slot", () => {
   const app = limiterApp({ preserveHook: false });
