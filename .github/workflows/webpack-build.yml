@@ -14,9 +14,14 @@ on:
     branches:
       - main
 
+# The deploy steps push to gh-pages
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
