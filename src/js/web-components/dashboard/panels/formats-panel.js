@@ -408,10 +408,9 @@ class FormatsPanel extends LitElement {
         });
         if (gen !== this._tsGen) return;
 
-        this._tsRawSeries = (res.series ?? []).map((s) => ({
-          mime: s.mime_or_ext,
-          points: s.points ?? [],
-        }));
+        this._tsRawSeries = this._biggestFirst(
+          (res.series ?? []).map((s) => ({ mime: s.mime_or_ext, points: s.points ?? [] })),
+        );
         this._rebuildTsData();
       } else {
         const res = await getMimeTimeseriesByDatasource(this.formatReportingUrl, {
@@ -450,6 +449,16 @@ class FormatsPanel extends LitElement {
     } finally {
       if (gen === this._tsGen) this._tsLoading = false;
     }
+  }
+
+  // Size in the newest snapshot, so a format that is no longer held counts as 0
+  _biggestFirst(series) {
+    const newest = series
+      .map((s) => s.points.at(-1)?.snapshot_at ?? "")
+      .sort()
+      .at(-1);
+    const size = ({ points }) => (points.at(-1)?.snapshot_at === newest ? points.at(-1).value : 0);
+    return series.sort((a, b) => size(b) - size(a));
   }
 
   get _filteredSeries() {
