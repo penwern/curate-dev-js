@@ -3,6 +3,22 @@ import DOMPurify from "dompurify";
 import { resolveInlineImage } from "../data/dataService.js";
 import { imageIcon } from "../../utils/icons.js";
 
+// CSS values that can hold a picture address.
+const CSS_PICTURE = /\\|url\(|src\(|image(-set)?\(/i;
+
+// Leaves out every picture that did not come with the email.
+function keepOwnPictures(attribute, inlineUrls) {
+  const { attrName, attrValue } = attribute;
+  if (attrName === "src") {
+    attribute.keepAttr = /^(data|blob):/i.test(attrValue) || inlineUrls.has(attrValue);
+  } else if (attrName === "style" && CSS_PICTURE.test(attrValue)) {
+    attribute.attrValue = attrValue
+      .split(";")
+      .filter((declaration) => !CSS_PICTURE.test(declaration))
+      .join(";");
+  }
+}
+
 export class EmailBody extends LitElement {
   static properties = {
     htmlContent: { type: String },
@@ -169,7 +185,7 @@ export class EmailBody extends LitElement {
     }
   `;
 
-  async _resolveInlineImages(htmlString) {
+  async _resolveInlineImages(htmlString, inlineUrls) {
     if (!htmlString || !this.attachments || this.attachments.length === 0) {
       return htmlString;
     }
@@ -201,6 +217,7 @@ export class EmailBody extends LitElement {
 
       const blobUrl = await resolveInlineImage(contentId, this.attachments);
       if (blobUrl) {
+        inlineUrls.add(blobUrl);
         result = result.replace(match[0], `src="${blobUrl}"`);
       }
     }
@@ -213,7 +230,8 @@ export class EmailBody extends LitElement {
       return "";
     }
 
-    const htmlWithImages = await this._resolveInlineImages(this.htmlContent);
+    const inlineUrls = new Set();
+    const htmlWithImages = await this._resolveInlineImages(this.htmlContent, inlineUrls);
 
     const config = {
       ALLOWED_TAGS: [
@@ -265,7 +283,14 @@ export class EmailBody extends LitElement {
         /^(?:(?:(?:f|ht)tps?|mailto|tel|data|blob):|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i,
     };
 
-    return DOMPurify.sanitize(htmlWithImages, config);
+    // Added for this call only: DOMPurify is shared. Outside a browser it has no hooks.
+    const pictureRule = (_node, attribute) => keepOwnPictures(attribute, inlineUrls);
+    DOMPurify.addHook?.("uponSanitizeAttribute", pictureRule);
+    try {
+      return DOMPurify.sanitize(htmlWithImages, config);
+    } finally {
+      DOMPurify.removeHook?.("uponSanitizeAttribute", pictureRule);
+    }
   }
 
   async updated(changedProperties) {

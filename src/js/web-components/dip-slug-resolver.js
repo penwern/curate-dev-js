@@ -85,10 +85,10 @@ class DipSlugResolver extends HTMLElement {
           <div class="file-list">
             ${this.nodes
               .map(
-                (node) => `
+                () => `
               <div class="file-item">
-                <span class="file-name">${node._path}</span>
-                <button class="link-button" data-path="${node._path}">Add Description</button>
+                <span class="file-name"></span>
+                <button class="link-button">Add Description</button>
               </div>
             `,
               )
@@ -97,18 +97,19 @@ class DipSlugResolver extends HTMLElement {
         </div>
       `;
 
-    this.shadowRoot.querySelectorAll(".link-button").forEach((button) => {
+    this.shadowRoot.querySelectorAll(".file-item").forEach((row, index) => {
+      const node = this.nodes[index];
+      row.querySelector(".file-name").textContent = node._path;
+      const button = row.querySelector(".link-button");
       button.addEventListener("click", () => {
-        console.log(`Add description for ${button.getAttribute("data-path")}`);
+        console.log(`Add description for ${node._path}`);
         Curate.ui.modals
           .curatePopup(
             { title: "Connect Selected Node to an AtoM Description" },
             {
               afterLoaded: (c) => {
                 const t = document.createElement("atom-search-interface");
-                t.setNode(
-                  this.nodes.find((node) => node._path == button.getAttribute("data-path")),
-                );
+                t.setNode(node);
                 c.querySelector(".config-main-options-container").appendChild(t);
                 t.addEventListener("description-linked", () => {
                   console.log("description linked");
@@ -116,7 +117,7 @@ class DipSlugResolver extends HTMLElement {
                   const linked = document.createElement("div");
                   linked.innerHTML =
                     "<div class='linked-item'><span class='linked-item-name'>🔗</span></div>";
-                  button.parentElement.querySelector(".file-name").after(linked);
+                  row.querySelector(".file-name").after(linked);
                   button.remove();
                 });
               },

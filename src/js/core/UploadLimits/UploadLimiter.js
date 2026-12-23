@@ -1,6 +1,7 @@
 /* global maxUploadFiles */
 import eventDelegator from "../CurateFunctions/CurateEvents.js";
 import CurateUi from "../CurateFunctions/CurateUi.js";
+import { refuseDropHere } from "../PermissionEnforcers.js";
 
 // Track active uploads count
 let activeUploadsCount = 0;
@@ -248,6 +249,10 @@ const handleDropEvent = async (e) => {
   e.preventDefault();
   e.stopPropagation();
   e.stopImmediatePropagation();
+
+  if (refuseDropHere()) {
+    return;
+  }
 
   // The browser's drag data store is readable only during the synchronous
   // drop handler. Capture entries, not just DataTransferItem references, before
