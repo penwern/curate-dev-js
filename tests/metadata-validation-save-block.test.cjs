@@ -68,6 +68,7 @@ function setup() {
   const delegator = { addEventListener: () => 1, removeEventListener() {} };
   const manager = new ctx.Manager({ delegator });
   let modals = 0;
+  const showRealModal = manager.showValidationErrorsModal.bind(manager);
   manager.showValidationErrorsModal = () => modals++;
   manager.attach();
   const click = (target) => {
@@ -95,6 +96,8 @@ function setup() {
     document,
     timers,
     modals: () => modals,
+    window: ctx.window,
+    showRealModal,
   };
 }
 
@@ -204,4 +207,22 @@ test("unrelated clicks leave pending validation alone", () => {
   const ev = t.click({ closest: () => ({ textContent: "Cancel" }) });
   assert.ok(!ev.prevented && !ev.stopped);
   assert.equal(t.timers.size, 1);
+});
+
+test("the error list shows field names and typed values as text, not HTML", () => {
+  const t = setup();
+  const shown = [];
+  t.window.Curate = {
+    ui: { modals: { curatePopup: (props) => ({ fire: () => shown.push(props.content) }) } },
+  };
+  t.manager.errors.set("aspace:<b>date</b>", `"<img src=x onerror='alert(1)'>" & co is not a date`);
+  t.showRealModal();
+  assert.equal(shown.length, 1);
+  assert.ok(shown[0].includes("&lt;b&gt;date&lt;/b&gt;"), shown[0]);
+  assert.ok(
+    shown[0].includes(
+      "&quot;&lt;img src=x onerror=&#039;alert(1)&#039;&gt;&quot; &amp; co is not a date",
+    ),
+    shown[0],
+  );
 });
