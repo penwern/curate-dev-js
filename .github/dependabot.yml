@@ -12,6 +12,11 @@ updates:
     ignore:
       # Must equal the pdfjs-dist in Cells' editor.pdfjs plugin: we reuse its worker (see pdfjs-setup.js)
       - dependency-name: "pdfjs-dist"
+      # Must match the eslint major CI runs (penwern-ci configs/tool-versions.env)
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
     groups:
       # Dependencies for local development
       dev-dependencies:
