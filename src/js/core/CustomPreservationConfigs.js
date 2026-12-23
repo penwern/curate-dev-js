@@ -32,6 +32,21 @@ function syncPreserveHook(registry) {
   pydio.getController().updateGuiActions(new Map([["preserve", action]]));
 }
 
+function showPreserveError(status, denied) {
+  let message = `Preservation request failed (HTTP ${status})`;
+  if (status === 401) {
+    message = "Preservation request rejected: sign in again and retry";
+  } else if (status === 403) {
+    message = `You do not have permission to preserve: ${denied}`;
+  }
+  pydio.displayMessage("ERROR", message);
+}
+
+function showPreserveNetworkError(error) {
+  console.error("Fetch error:", error);
+  pydio.displayMessage("ERROR", "Preservation request failed: network error");
+}
+
 async function submitViaWatcher(configId, paths, token) {
   let status;
   let deniedPath;
@@ -49,21 +64,13 @@ async function submitViaWatcher(configId, paths, token) {
       );
     }
   } catch (error) {
-    console.error("Fetch error:", error);
-    pydio.displayMessage("ERROR", "Preservation request failed: network error");
+    showPreserveNetworkError(error);
     return;
   }
   if (status === 202) {
     pydio.displayMessage("SUCCESS", `Preservation started for ${paths.length} item(s)`);
-  } else if (status === 401) {
-    pydio.displayMessage("ERROR", "Preservation request rejected: sign in again and retry");
-  } else if (status === 403) {
-    pydio.displayMessage(
-      "ERROR",
-      `You do not have permission to preserve: ${deniedPath || paths.join(", ")}`,
-    );
   } else {
-    pydio.displayMessage("ERROR", `Preservation request failed (HTTP ${status})`);
+    showPreserveError(status, deniedPath || paths.join(", "));
   }
 }
 
@@ -73,11 +80,19 @@ function watchPreserveHook() {
 }
 
 async function submitPreservationRequest(configId) {
-  const token = await PydioApi._PydioRestClient.getOrUpdateJwt();
-  const url = `${window.location.origin}/a/scheduler/hooks/preserve`;
+  // Read first: the selection can change while the token is fetched.
   const paths = pydio._dataModel._selectedNodes.map(
     (n) => Curate.workspaces.getOpenWorkspace() + n._path,
   );
+  let token;
+  try {
+    token = await PydioApi._PydioRestClient.getOrUpdateJwt();
+  } catch (error) {
+    console.error("Could not get a session token:", error);
+    showPreserveError(401);
+    return;
+  }
+  const url = `${window.location.origin}/a/scheduler/hooks/preserve`;
   if (!preserveHookPresent) {
     return submitViaWatcher(configId, paths, token);
   }
@@ -96,27 +111,21 @@ async function submitPreservationRequest(configId) {
     "sec-fetch-site": "same-origin",
     "x-pydio-language": "en-us",
   };
-  fetch(url, {
-    method: "POST",
-    mode: "cors",
-    headers: headers,
-    body: bodyData,
-  })
-    .then((response) => {
-      if (!response.ok) {
-        // Handle non-successful response (e.g., 404 or 500 errors)
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-      return response.json();
-    })
-    .then(() => {
-      // Handle the successful response data here
-      console.info("Preservation config initiated successfully");
-    })
-    .catch((error) => {
-      // Handle any network or other errors that occurred
-      console.error("Fetch error:", error);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      mode: "cors",
+      headers: headers,
+      body: bodyData,
     });
+    if (response.ok) {
+      console.info("Preservation config initiated successfully");
+    } else {
+      showPreserveError(response.status, paths.join(", "));
+    }
+  } catch (error) {
+    showPreserveNetworkError(error);
+  }
 }
 // Retrieves saved preservation configs from the server at route GET /api/v1/preservation-configs
 // Stores the configs in sessionStorage under the key "preservationConfigs"
@@ -311,6 +320,10 @@ function addPreservationWorkflows(menu) {
           const bookmark = JSON.parse(localStorage.getItem(config.id.toString()) || "{}");
           if (bookmark && bookmark.bookmarked) {
             const markedConfigDiv = createMenuItem(config.name, "mdi-console");
+            markedConfigDiv.addEventListener("click", () => {
+              submitPreservationRequest(config.id);
+              document.body.click(); // Cells closes its menu on a click outside it
+            });
 
             menu.insertBefore(markedConfigDiv, a.nextSibling);
           }
