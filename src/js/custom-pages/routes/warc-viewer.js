@@ -1,7 +1,9 @@
 import { Curate } from "../../core/CurateFunctions/CurateFunctions.js";
 
 const REPLAY_UI_SRC = "/js/ui.js";
-const REPLAY_SW_URL = "/workers/sw.js";
+// Must match the URL replay-web-page registers itself. Without serveIndex=1 the first
+// visit asks nginx for the viewer page instead of the worker, and gets a 403.
+const REPLAY_SW_URL = "/workers/sw.js?serveIndex=1";
 const REPLAY_SW_SCOPE = "/workers/";
 
 let replayUiLoadPromise = null;
