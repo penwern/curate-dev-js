@@ -6,6 +6,10 @@ name: security
 on:
   push: { branches: [main] }
   pull_request: { branches: [main] }
+# A new push to a PR cancels its older run; runs on main never cancel each other
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   security:
     uses: penwern/penwern-ci/.github/workflows/reusable-security.yml@v1
